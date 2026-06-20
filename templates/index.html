@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Explorer</title>
+    <!-- Google Fonts - Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="stars-bg"></div>
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+
+    <div class="app-container">
+        <!-- Header Section -->
+        <header class="app-header">
+            <div class="header-logo">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-database logo-db"></i>
+                    <i class="fa-solid fa-bolt logo-spark"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>BigQuery</h1>
+                    <span class="subtitle">Release Notes Navigator</span>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <div id="connection-status" class="status-indicator online">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Connected</span>
+                </div>
+                <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                    <i id="refresh-icon" class="fa-solid fa-arrows-rotate"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dashboard Stats Row -->
+        <section class="stats-grid">
+            <div class="stat-card" id="stat-latest-date">
+                <div class="stat-icon"><i class="fa-regular fa-calendar"></i></div>
+                <div class="stat-content">
+                    <span class="stat-label">Latest Release</span>
+                    <h3 id="val-latest-date">Loading...</h3>
+                </div>
+            </div>
+            <div class="stat-card" id="stat-total-items">
+                <div class="stat-icon"><i class="fa-solid fa-list-check"></i></div>
+                <div class="stat-content">
+                    <span class="stat-label">Total Updates</span>
+                    <h3 id="val-total-items">0</h3>
+                </div>
+            </div>
+            <div class="stat-card" id="stat-cache-status">
+                <div class="stat-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div class="stat-content">
+                    <span class="stat-label">Last Checked</span>
+                    <h3 id="val-cache-status">Just now</h3>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filters & Search Toolbar -->
+        <section class="toolbar">
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search updates (e.g. Gemini, external tables)..." autocomplete="off">
+                <button id="clear-search-btn" class="clear-btn" style="display: none;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="filter-group">
+                <span class="filter-label">Filter:</span>
+                <div class="filter-chips">
+                    <button class="filter-chip active" id="filter-all" data-type="all">All</button>
+                    <button class="filter-chip" id="filter-feature" data-type="Feature">
+                        <span class="chip-color chip-feature"></span>Features
+                    </button>
+                    <button class="filter-chip" id="filter-announcement" data-type="Announcement">
+                        <span class="chip-color chip-announcement"></span>Announcements
+                    </button>
+                    <button class="filter-chip" id="filter-issue" data-type="Issue">
+                        <span class="chip-color chip-issue"></span>Issues
+                    </button>
+                    <button class="filter-chip" id="filter-deprecation" data-type="Deprecation">
+                        <span class="chip-color chip-deprecation"></span>Deprecations
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Release Notes Timeline/Container -->
+        <main class="content-area">
+            <!-- Loading Skeleton (displayed when fetching data) -->
+            <div id="skeleton-loader" class="skeleton-container" style="display: none;">
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state-card" style="display: none;">
+                <i class="fa-regular fa-folder-open empty-icon"></i>
+                <h3>No updates found</h3>
+                <p>Try resetting filters or changing your search terms.</p>
+                <button id="reset-filters-btn" class="btn btn-secondary">Reset Filters</button>
+            </div>
+
+            <!-- Error State -->
+            <div id="error-state" class="empty-state-card error-card" style="display: none;">
+                <i class="fa-solid fa-triangle-exclamation error-icon"></i>
+                <h3>Failed to load release notes</h3>
+                <p id="error-message">An error occurred while fetching data from the server.</p>
+                <button id="retry-btn" class="btn btn-secondary">Retry Fetch</button>
+            </div>
+
+            <!-- Notes List -->
+            <div id="release-notes-container" class="timeline-container">
+                <!-- Dynamically loaded via Javascript -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Floating Selection Action Bar -->
+    <div id="floating-action-bar" class="floating-bar">
+        <div class="bar-content">
+            <div class="selection-info">
+                <i class="fa-solid fa-circle-check info-icon"></i>
+                <span id="selected-count">1 update selected</span>
+            </div>
+            <div class="bar-buttons">
+                <button id="clear-selection-btn" class="btn btn-text">Clear</button>
+                <button id="compose-tweet-btn" class="btn btn-tweet-main">
+                    <i class="fa-brands fa-x-twitter"></i>
+                    <span>Tweet Selection</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tweet Composer Modal -->
+    <div id="tweet-composer-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3><i class="fa-brands fa-x-twitter header-x-icon"></i> Compose Tweet</h3>
+                <button id="close-modal-btn" class="close-btn" title="Close"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="tweet-card-preview">
+                    <div class="tweet-author">
+                        <div class="author-avatar"><i class="fa-solid fa-database"></i></div>
+                        <div class="author-details">
+                            <span class="author-name">BigQuery Updates</span>
+                            <span class="author-handle">@BigQueryRelease</span>
+                        </div>
+                    </div>
+                    
+                    <div class="tweet-textarea-wrapper">
+                        <textarea id="tweet-textarea" placeholder="What's happening?" maxlength="1000"></textarea>
+                    </div>
+                    
+                    <div class="tweet-footer">
+                        <div class="tweet-actions-dummies">
+                            <i class="fa-regular fa-image"></i>
+                            <i class="fa-solid fa-list-ul"></i>
+                            <i class="fa-regular fa-face-smile"></i>
+                            <i class="fa-regular fa-calendar"></i>
+                        </div>
+                        <div class="tweet-char-count-wrapper">
+                            <svg class="progress-ring" width="30" height="30">
+                                <circle class="progress-ring-circle-bg" stroke="#1f2937" stroke-width="2" fill="transparent" r="10" cx="15" cy="15"/>
+                                <circle id="progress-circle" class="progress-ring-circle" stroke="#1d9bf0" stroke-width="3" fill="transparent" r="10" cx="15" cy="15"/>
+                            </svg>
+                            <span id="tweet-char-count">280</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-tips">
+                    <p><i class="fa-regular fa-lightbulb"></i> Links will be shortened by X (formerly Twitter) to 23 characters automatically.</p>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-tweet-btn" class="btn btn-secondary">Cancel</button>
+                <button id="publish-tweet-btn" class="btn btn-tweet-publish">
+                    <i class="fa-brands fa-x-twitter"></i> Post to X
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- App Logic script -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
